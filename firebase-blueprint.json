@@ -1,0 +1,450 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account metadata stored privately under their UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "ExamWorkspace": {
+      "title": "ExamWorkspace",
+      "description": "A user's examination preparation workspace containing setup configuration and high-level metrics.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "examCategory": {
+          "type": "string",
+          "enum": ["Competitive Exam", "University Exam", "Entrance Exam", "Government Exam"]
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "upcomingYear": {
+          "type": "integer"
+        },
+        "examPattern": {
+          "type": "string",
+          "enum": ["MCQ", "Multiple Select", "Descriptive", "Short Answer", "Long Answer", "Mixed Pattern"]
+        },
+        "analyzedYears": {
+          "type": "array",
+          "description": "List of previous exam years analyzed (bounded <= 30)."
+        },
+        "questionCount": {
+          "type": "integer"
+        },
+        "predictionCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "analyzed", "predicted", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "examName",
+        "examCategory",
+        "subjectName",
+        "upcomingYear",
+        "examPattern",
+        "analyzedYears",
+        "questionCount",
+        "predictionCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamAnalysisSummary": {
+      "title": "ExamAnalysisSummary",
+      "description": "Structured syllabus units, topic analytics, pattern trends, and paper breakdown for an exam workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "detectedPapers": {
+          "type": "array"
+        },
+        "syllabusUnits": {
+          "type": "array"
+        },
+        "topicAnalytics": {
+          "type": "array"
+        },
+        "patternTrends": {
+          "type": "array"
+        },
+        "overallSummary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "detectedPapers",
+        "syllabusUnits",
+        "topicAnalytics",
+        "patternTrends",
+        "overallSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExtractedQuestion": {
+      "title": "ExtractedQuestion",
+      "description": "Individual previous-year question extracted from uploaded PDFs and mapped to syllabus topics.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "paperName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "questionText": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3000
+        },
+        "answerOutline": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "unitTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subtopic": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "marks": {
+          "type": "number"
+        },
+        "questionType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "similarityClusterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isRepeatedConcept": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "year",
+        "paperName",
+        "questionText",
+        "answerOutline",
+        "unitTitle",
+        "topic",
+        "subtopic",
+        "marks",
+        "questionType",
+        "similarityClusterId",
+        "isRepeatedConcept",
+        "createdAt"
+      ]
+    },
+    "PredictedQuestion": {
+      "title": "PredictedQuestion",
+      "description": "AI-generated question prediction with transparent statistical probability breakdown and distinct model confidence.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Very High Probability", "High Probability", "Moderate Probability"]
+        },
+        "predictedQuestion": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "chapterUnit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "syllabusTopic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expectedMarks": {
+          "type": "number"
+        },
+        "questionType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "statisticalProbability": {
+          "type": "number"
+        },
+        "modelConfidence": {
+          "type": "number"
+        },
+        "scoreBreakdown": {
+          "type": "object"
+        },
+        "historicalEvidence": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "yearsAppeared": {
+          "type": "array"
+        },
+        "reasonForPrediction": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "recommendedPriority": {
+          "type": "string",
+          "enum": ["Critical", "High", "Standard"]
+        },
+        "isOverdueTopic": {
+          "type": "boolean"
+        },
+        "isRepeatedConcept": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "category",
+        "predictedQuestion",
+        "subject",
+        "chapterUnit",
+        "syllabusTopic",
+        "expectedMarks",
+        "questionType",
+        "statisticalProbability",
+        "modelConfidence",
+        "scoreBreakdown",
+        "historicalEvidence",
+        "yearsAppeared",
+        "reasonForPrediction",
+        "recommendedPriority",
+        "isOverdueTopic",
+        "isRepeatedConcept",
+        "createdAt"
+      ]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "Personalized study plan task generated from predicted questions and high-weightage units.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayNumber": {
+          "type": "integer"
+        },
+        "phase": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "chapterUnit": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "focusTopics": {
+          "type": "array"
+        },
+        "targetProbabilityTier": {
+          "type": "string",
+          "enum": ["Very High Probability", "High Probability", "Moderate Probability", "Revision"]
+        },
+        "estimatedHours": {
+          "type": "number"
+        },
+        "practiceDeliverable": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "examId",
+        "dayNumber",
+        "phase",
+        "title",
+        "chapterUnit",
+        "focusTopics",
+        "targetProbabilityTier",
+        "estimatedHours",
+        "practiceDeliverable",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/ExamWorkspace" },
+      "description": "Exam preparation workspace owned by the user."
+    },
+    "/users/{userId}/exams/{examId}/summaries/{summaryId}": {
+      "schema": { "$ref": "#/entities/ExamAnalysisSummary" },
+      "description": "Structured syllabus units, topic analytics, and pattern trends for the exam."
+    },
+    "/users/{userId}/exams/{examId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/ExtractedQuestion" },
+      "description": "Structured database of extracted previous-year questions for the exam."
+    },
+    "/users/{userId}/exams/{examId}/predictions/{predictionId}": {
+      "schema": { "$ref": "#/entities/PredictedQuestion" },
+      "description": "Predicted questions with transparent statistical probability and model confidence scores."
+    },
+    "/users/{userId}/exams/{examId}/studyTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Personalized study plan tasks derived from predicted questions."
+    }
+  }
+}

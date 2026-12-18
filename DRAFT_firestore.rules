@@ -1,0 +1,375 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything unless explicitly allowed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function examPath(userId, examId) {
+      return /databases/$(database)/documents/users/$(userId)/exams/$(examId);
+    }
+
+    function ownsParentExam(userId, examId) {
+      return isOwner(userId) &&
+        exists(examPath(userId, examId)) &&
+        get(examPath(userId, examId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExamWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'examName', 'examCategory', 'subjectName', 'upcomingYear',
+          'examPattern', 'analyzedYears', 'questionCount', 'predictionCount',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'examName', 'examCategory', 'subjectName', 'upcomingYear',
+          'examPattern', 'analyzedYears', 'questionCount', 'predictionCount',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.examName is string && data.examName.size() >= 2 && data.examName.size() <= 140 &&
+        data.examCategory in ['Competitive Exam', 'University Exam', 'Entrance Exam', 'Government Exam'] &&
+        data.subjectName is string && data.subjectName.size() >= 2 && data.subjectName.size() <= 140 &&
+        data.upcomingYear is int && data.upcomingYear >= 2024 && data.upcomingYear <= 2040 &&
+        data.examPattern in ['MCQ', 'Multiple Select', 'Descriptive', 'Short Answer', 'Long Answer', 'Mixed Pattern'] &&
+        data.analyzedYears is list && data.analyzedYears.size() <= 30 &&
+        (data.analyzedYears.size() == 0 || data.analyzedYears[0] is int) &&
+        data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 5000 &&
+        data.predictionCount is int && data.predictionCount >= 0 && data.predictionCount <= 500 &&
+        data.status in ['draft', 'analyzed', 'predicted', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExamAnalysisSummary(data, userId, examId) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'detectedPapers', 'syllabusUnits',
+          'topicAnalytics', 'patternTrends', 'overallSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'examId', 'detectedPapers', 'syllabusUnits',
+          'topicAnalytics', 'patternTrends', 'overallSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.examId) &&
+        data.examId == examId &&
+        data.detectedPapers is list && data.detectedPapers.size() <= 40 &&
+        (data.detectedPapers.size() == 0 || data.detectedPapers[0] is map) &&
+        data.syllabusUnits is list && data.syllabusUnits.size() <= 60 &&
+        (data.syllabusUnits.size() == 0 || data.syllabusUnits[0] is map) &&
+        data.topicAnalytics is list && data.topicAnalytics.size() <= 120 &&
+        (data.topicAnalytics.size() == 0 || data.topicAnalytics[0] is map) &&
+        data.patternTrends is list && data.patternTrends.size() <= 40 &&
+        (data.patternTrends.size() == 0 || data.patternTrends[0] is map) &&
+        data.overallSummary is string && data.overallSummary.size() <= 4000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExtractedQuestion(data, userId, examId) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'year', 'paperName', 'questionText',
+          'answerOutline', 'unitTitle', 'topic', 'subtopic', 'marks',
+          'questionType', 'similarityClusterId', 'isRepeatedConcept', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'examId', 'year', 'paperName', 'questionText',
+          'answerOutline', 'unitTitle', 'topic', 'subtopic', 'marks',
+          'questionType', 'similarityClusterId', 'isRepeatedConcept', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.examId) &&
+        data.examId == examId &&
+        data.year is int && data.year >= 1980 && data.year <= 2040 &&
+        data.paperName is string && data.paperName.size() >= 1 && data.paperName.size() <= 180 &&
+        data.questionText is string && data.questionText.size() >= 3 && data.questionText.size() <= 3000 &&
+        data.answerOutline is string && data.answerOutline.size() <= 2000 &&
+        data.unitTitle is string && data.unitTitle.size() >= 1 && data.unitTitle.size() <= 200 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.subtopic is string && data.subtopic.size() <= 200 &&
+        data.marks is number && data.marks >= 0 && data.marks <= 200 &&
+        data.questionType is string && data.questionType.size() >= 1 && data.questionType.size() <= 80 &&
+        data.similarityClusterId is string && data.similarityClusterId.size() <= 128 &&
+        data.isRepeatedConcept is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPredictedQuestion(data, userId, examId) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'category', 'predictedQuestion', 'subject',
+          'chapterUnit', 'syllabusTopic', 'expectedMarks', 'questionType',
+          'statisticalProbability', 'modelConfidence', 'scoreBreakdown',
+          'historicalEvidence', 'yearsAppeared', 'reasonForPrediction',
+          'recommendedPriority', 'isOverdueTopic', 'isRepeatedConcept', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'examId', 'category', 'predictedQuestion', 'subject',
+          'chapterUnit', 'syllabusTopic', 'expectedMarks', 'questionType',
+          'statisticalProbability', 'modelConfidence', 'scoreBreakdown',
+          'historicalEvidence', 'yearsAppeared', 'reasonForPrediction',
+          'recommendedPriority', 'isOverdueTopic', 'isRepeatedConcept', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.examId) &&
+        data.examId == examId &&
+        data.category in ['Very High Probability', 'High Probability', 'Moderate Probability'] &&
+        data.predictedQuestion is string && data.predictedQuestion.size() >= 5 && data.predictedQuestion.size() <= 3000 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+        data.chapterUnit is string && data.chapterUnit.size() >= 1 && data.chapterUnit.size() <= 200 &&
+        data.syllabusTopic is string && data.syllabusTopic.size() >= 1 && data.syllabusTopic.size() <= 200 &&
+        data.expectedMarks is number && data.expectedMarks >= 0 && data.expectedMarks <= 200 &&
+        data.questionType is string && data.questionType.size() >= 1 && data.questionType.size() <= 80 &&
+        data.statisticalProbability is number && data.statisticalProbability >= 0 && data.statisticalProbability <= 100 &&
+        data.modelConfidence is number && data.modelConfidence >= 0 && data.modelConfidence <= 100 &&
+        data.scoreBreakdown is map &&
+        data.historicalEvidence is string && data.historicalEvidence.size() <= 1500 &&
+        data.yearsAppeared is list && data.yearsAppeared.size() <= 30 &&
+        (data.yearsAppeared.size() == 0 || data.yearsAppeared[0] is int) &&
+        data.reasonForPrediction is string && data.reasonForPrediction.size() <= 2000 &&
+        data.recommendedPriority in ['Critical', 'High', 'Standard'] &&
+        data.isOverdueTopic is bool &&
+        data.isRepeatedConcept is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStudyTask(data, userId, examId) {
+      return data.keys().hasAll([
+          'ownerId', 'examId', 'dayNumber', 'phase', 'title', 'chapterUnit',
+          'focusTopics', 'targetProbabilityTier', 'estimatedHours',
+          'practiceDeliverable', 'completed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'examId', 'dayNumber', 'phase', 'title', 'chapterUnit',
+          'focusTopics', 'targetProbabilityTier', 'estimatedHours',
+          'practiceDeliverable', 'completed', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.examId) &&
+        data.examId == examId &&
+        data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 365 &&
+        data.phase is string && data.phase.size() >= 1 && data.phase.size() <= 120 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.chapterUnit is string && data.chapterUnit.size() <= 200 &&
+        data.focusTopics is list && data.focusTopics.size() <= 20 &&
+        (data.focusTopics.size() == 0 || data.focusTopics[0] is string) &&
+        data.targetProbabilityTier in ['Very High Probability', 'High Probability', 'Moderate Probability', 'Revision'] &&
+        data.estimatedHours is number && data.estimatedHours > 0 && data.estimatedHours <= 24 &&
+        data.practiceDeliverable is string && data.practiceDeliverable.size() <= 800 &&
+        data.completed is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Match Blocks ---
+
+    // User Profiles (PII isolated to owner only; listing completely forbidden)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // Exam Workspaces
+      match /exams/{examId} {
+        allow get: if isValidId(userId) && isValidId(examId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(examId) &&
+          isOwner(userId) &&
+          isValidExamWorkspace(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(examId) &&
+          isOwner(userId) &&
+          isValidExamWorkspace(incoming(), userId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status != 'archived' &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Update analysis/prediction counters and status
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'analyzedYears', 'questionCount', 'predictionCount', 'status', 'updatedAt'
+            ]) ||
+            // Action: Update exam setup details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'examName', 'examCategory', 'subjectName', 'upcomingYear', 'examPattern', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(examId) &&
+          isOwner(userId) &&
+          existing().ownerId == request.auth.uid;
+
+        // Analysis Summaries Subcollection
+        match /summaries/{summaryId} {
+          allow get: if isValidId(userId) && isValidId(examId) && isValidId(summaryId) && ownsParentExam(userId, examId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(summaryId) &&
+            isValidExamAnalysisSummary(incoming(), userId, examId) &&
+            ownsParentExam(userId, examId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time;
+          allow update: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(summaryId) &&
+            isValidExamAnalysisSummary(incoming(), userId, examId) &&
+            ownsParentExam(userId, examId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().examId == existing().examId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'detectedPapers', 'syllabusUnits', 'topicAnalytics', 'patternTrends', 'overallSummary', 'updatedAt'
+            ]);
+          allow delete: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(summaryId) &&
+            ownsParentExam(userId, examId);
+        }
+
+        // Extracted Questions Subcollection
+        match /questions/{questionId} {
+          allow get: if isValidId(userId) && isValidId(examId) && isValidId(questionId) && ownsParentExam(userId, examId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(questionId) &&
+            isValidExtractedQuestion(incoming(), userId, examId) &&
+            ownsParentExam(userId, examId) &&
+            incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(questionId) &&
+            ownsParentExam(userId, examId);
+        }
+
+        // Predicted Questions Subcollection
+        match /predictions/{predictionId} {
+          allow get: if isValidId(userId) && isValidId(examId) && isValidId(predictionId) && ownsParentExam(userId, examId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(predictionId) &&
+            isValidPredictedQuestion(incoming(), userId, examId) &&
+            ownsParentExam(userId, examId) &&
+            incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(predictionId) &&
+            ownsParentExam(userId, examId);
+        }
+
+        // Study Plan Tasks Subcollection
+        match /studyTasks/{taskId} {
+          allow get: if isValidId(userId) && isValidId(examId) && isValidId(taskId) && ownsParentExam(userId, examId);
+          allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(taskId) &&
+            isValidStudyTask(incoming(), userId, examId) &&
+            ownsParentExam(userId, examId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time;
+          allow update: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(taskId) &&
+            isValidStudyTask(incoming(), userId, examId) &&
+            ownsParentExam(userId, examId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().examId == existing().examId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+          allow delete: if isVerifiedUser() &&
+            isValidId(userId) &&
+            isValidId(examId) &&
+            isValidId(taskId) &&
+            ownsParentExam(userId, examId);
+        }
+      }
+    }
+  }
+}

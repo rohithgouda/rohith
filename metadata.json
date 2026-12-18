@@ -1,0 +1,6 @@
+{
+  "name": "ExamPredict AI",
+  "description": "Study Smart. Predict Better. Score Higher. AI-powered exam preparation and question prediction engine analyzing previous-year papers, official syllabi, and historical trends.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
